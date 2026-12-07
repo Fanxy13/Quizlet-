@@ -22,9 +22,11 @@
       if (cardNode) cardNode.classList.toggle('is-flipped', flipped);
     }
 
+    var playButton = el('button', { class: 'iconbtn', type: 'button', title: 'Automatisch abspielen', 'aria-label': 'Automatisch abspielen', onclick: toggleAutoplay }, [u.icon('play')]);
+
     var shell = App.study.frame(host, set, {
       actions: [
-        el('button', { class: 'iconbtn', type: 'button', title: 'Automatisch', 'aria-label': 'Automatisch abspielen', onclick: toggleAutoplay }, [u.icon('play')]),
+        playButton,
         el('button', { class: 'iconbtn', type: 'button', title: 'Mischen', 'aria-label': 'Mischen', onclick: function () {
           queue = u.shuffle(queue); index = 0; flipped = false; known = []; again = []; paint();
           u.toast('Gemischt', 'shuffle');
@@ -37,21 +39,37 @@
     shell.body.appendChild(stage);
     shell.body.appendChild(controls);
 
-    function toggleAutoplay(event) {
-      var button = event.currentTarget;
-      if (autoplay) {
-        clearInterval(autoplay); autoplay = null;
-        u.clear(button); button.appendChild(u.icon('play'));
-        return;
-      }
-      u.clear(button); button.appendChild(u.icon('pause'));
+    /** Symbol und Beschriftung des Abspiel-Knopfs passend zum Zustand. */
+    function showAutoplay(playing) {
+      var label = playing ? 'Automatisches Abspielen anhalten' : 'Automatisch abspielen';
+      u.clear(playButton);
+      playButton.appendChild(u.icon(playing ? 'pause' : 'play'));
+      playButton.title = label;
+      playButton.setAttribute('aria-label', label);
+    }
+
+    function stopAutoplay() {
+      if (autoplay) { clearInterval(autoplay); autoplay = null; }
+      showAutoplay(false);
+    }
+
+    function toggleAutoplay() {
+      if (autoplay) { stopAutoplay(); return; }
+      showAutoplay(true);
       autoplay = setInterval(function () {
         if (!flipped) { setFlipped(true); return; }
         index++;
         flipped = false;
-        if (index >= queue.length) { clearInterval(autoplay); autoplay = null; }
+        // Am Ende zurück auf "Abspielen" - sonst blieb das Pause-Symbol stehen
+        if (index >= queue.length) stopAutoplay();
         paint();
       }, 2600);
+    }
+
+    /** Lange Texte bekommen eine kleinere Schrift, damit sie auf die Karte passen. */
+    function sizeClass(text) {
+      var length = String(text || '').length;
+      return length > 150 ? ' flashcard__text--sm' : length > 70 ? ' flashcard__text--md' : '';
     }
 
     function sort(isKnown) {
@@ -101,11 +119,11 @@
         el('div', { class: 'flashcard__inner' }, [
           el('div', { class: 'flashcard__face' }, [
             el('div', { class: 'flashcard__hint' }, [u.icon('flip')]),
-            el('p', { class: 'flashcard__text', text: faces.front })
+            el('p', { class: 'flashcard__text' + sizeClass(faces.front), text: faces.front })
           ]),
           el('div', { class: 'flashcard__face flashcard__face--back' }, [
             el('div', { class: 'flashcard__hint' }, [u.icon('flip')]),
-            el('p', { class: 'flashcard__text', text: faces.back })
+            el('p', { class: 'flashcard__text' + sizeClass(faces.back), text: faces.back })
           ])
         ]),
         el('div', { class: 'flashcard__tools' }, [
@@ -127,6 +145,8 @@
     }
 
     function finish() {
+      // Der Ergebnisbildschirm braucht kein Weiterblättern mehr
+      if (autoplay) stopAutoplay();
       var total = known.length + again.length;
       App.study.result(stage, {
         percent: total ? Math.round((known.length / total) * 100) : 100,
@@ -163,6 +183,6 @@
     });
 
     paint();
-    return function () { if (autoplay) clearInterval(autoplay); };
+    return function () { if (autoplay) { clearInterval(autoplay); autoplay = null; } };
   };
 })(window.App);

@@ -61,7 +61,7 @@ window.App.modes = window.App.modes || {};
       body: body,
       progress: function (value, max) {
         fill.style.width = (max ? Math.round((value / max) * 100) : 0) + '%';
-        counter.textContent = value + '/' + max;
+        counter.textContent = max ? value + '/' + max : '';
       }
     };
   }

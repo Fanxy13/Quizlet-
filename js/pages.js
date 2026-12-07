@@ -25,7 +25,7 @@ window.App = window.App || {};
     return el('a', { class: 'setcard', href: '#/set/' + set.id }, [
       el('div', { class: 'setcard__ring' }, [App.ui.ring(percent, 46)]),
       el('div', { class: 'setcard__body' }, [
-        el('h3', { class: 'setcard__title', text: set.title }),
+        el('h3', { class: 'setcard__title', text: set.title, title: set.title }),
         el('div', { class: 'setcard__meta' }, [
           u.icon('cards'), el('span', { text: String(set.cards.length) }),
           set.source ? u.icon('link') : null
@@ -584,7 +584,7 @@ window.App = window.App || {};
     }));
     if (!sets.length) {
       host.appendChild(App.ui.empty('library', 'Noch keine Sets',
-        el('a', { class: 'btn btn--primary', href: '#/new' }, [u.icon('link'), el('span', { text: 'Link einfügen' })])));
+        el('a', { class: 'btn btn--primary', href: '#/new' }, [u.icon('plus'), el('span', { text: 'Karten hinzufügen' })])));
       return;
     }
     host.appendChild(el('div', { class: 'searchbar' }, [u.icon('search'), search]));
@@ -745,26 +745,39 @@ window.App = window.App || {};
 
   function renderEditor(host, segments) {
     var isNew = segments[0] === 'new';
-    var set = isNew ? App.store.makeSet({ title: '', cards: [{ term: '', definition: '' }, { term: '', definition: '' }] }) : App.store.getSet(segments[0]);
+    // Nicht über makeSet(): das wirft die leeren Startzeilen weg (der Editor
+    // wäre leer) und trägt "Neues Set" als Titel ein, der Platzhalter bliebe unsichtbar.
+    var set = isNew
+      ? { id: u.uid(), title: '', description: '', source: '', lang: 'de-DE', created: Date.now(), cards: [{ term: '', definition: '' }, { term: '', definition: '' }] }
+      : App.store.getSet(segments[0]);
     if (!set) { host.appendChild(App.ui.empty('alert', 'Set nicht gefunden')); return; }
 
-    var titleInput = el('input', { class: 'input input--title', type: 'text', value: set.title, placeholder: 'Titel', maxlength: '120' });
+    var titleInput = el('input', { class: 'input input--title', type: 'text', value: set.title, placeholder: 'Titel', maxlength: '120', 'aria-label': 'Titel' });
     var rows = el('div', { class: 'editor' });
 
+    /**
+     * Textfelder auf die Höhe ihres Inhalts bringen. Messen geht nur, solange
+     * sie im Dokument hängen. Erst alle zurücksetzen, dann alle messen, dann
+     * alle setzen - sonst erzwingt jedes Feld eine eigene Layout-Berechnung.
+     */
+    function fit(fields) {
+      fields.forEach(function (field) { field.style.height = 'auto'; });
+      var heights = fields.map(function (field) { return field.scrollHeight + (field.offsetHeight - field.clientHeight); });
+      fields.forEach(function (field, index) { if (heights[index] > 0) field.style.height = heights[index] + 'px'; });
+    }
+    function fitAll() { fit(u.qsa('.editor__input', rows)); }
+
     function addRow(card, focus) {
-      var term = el('textarea', { class: 'editor__input', rows: '1', placeholder: 'Begriff' });
-      var definition = el('textarea', { class: 'editor__input', rows: '1', placeholder: 'Definition' });
+      var term = el('textarea', { class: 'editor__input editor__input--term', rows: '1', placeholder: 'Begriff', 'aria-label': 'Begriff' });
+      var definition = el('textarea', { class: 'editor__input editor__input--def', rows: '1', placeholder: 'Definition', 'aria-label': 'Definition' });
       term.value = card.term; definition.value = card.definition;
       [term, definition].forEach(function (field) {
-        field.addEventListener('input', function () {
-          field.style.height = 'auto';
-          field.style.height = field.scrollHeight + 'px';
-        });
+        field.addEventListener('input', function () { fit([field]); });
       });
       var row = el('div', { class: 'editor__row' }, [
         el('span', { class: 'editor__num' }),
         term, definition,
-        el('button', { class: 'iconbtn', type: 'button', title: 'Zeile löschen', 'aria-label': 'Zeile löschen', onclick: function () {
+        el('button', { class: 'iconbtn editor__del', type: 'button', title: 'Zeile löschen', 'aria-label': 'Zeile löschen', onclick: function () {
           rows.removeChild(row);
           number();
         } }, [u.icon('trash')])
@@ -772,6 +785,7 @@ window.App = window.App || {};
       row._read = function () { return { id: card.id, starred: card.starred, term: term.value.trim(), definition: definition.value.trim() }; };
       rows.appendChild(row);
       number();
+      if (rows.isConnected) fit([term, definition]);
       if (focus) term.focus();
     }
 
@@ -810,7 +824,25 @@ window.App = window.App || {};
       el('button', { class: 'btn btn--primary', type: 'button', onclick: save }, [u.icon('check'), el('span', { text: 'Speichern' })])
     ]));
 
-    App.ui.keys({ 's': { always: true, run: function (event) { if (event.ctrlKey || event.metaKey) save(); } } });
+    // Strg/Cmd+S speichert. Das Kürzel gilt nur mit Strg/Cmd - ein einfaches "s"
+    // gehört dem Textfeld (früher wurde der Buchstabe beim Tippen verschluckt).
+    App.ui.keys({ 's': { always: true, command: true, run: save } });
+
+    // Texte erst messen, wenn die Felder im Dokument hängen, und bei jeder
+    // Breitenänderung (Drehen, Fenstergröße, später geladene Schrift) erneut.
+    fitAll();
+    var pending = 0;
+    function refit() {
+      if (!rows.isConnected) return;
+      cancelAnimationFrame(pending);
+      pending = requestAnimationFrame(fitAll);
+    }
+    window.addEventListener('resize', refit);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(refit);
+    return function () {
+      cancelAnimationFrame(pending);
+      window.removeEventListener('resize', refit);
+    };
   }
 
   /* ==================== Import über Link (#/import?d=) ==================== */

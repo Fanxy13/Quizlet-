@@ -17,6 +17,14 @@
     var roundRight = 0;
     var roundWrong = 0;
 
+    // Jede Frage darf genau einmal weiterschalten. Der "Weiter"-Knopf und der
+    // Klick-Zuhörer auf dem Dokument lösten früher beide aus - die Anzeige
+    // sprang von 1/7 auf 3/7 und eine Frage wurde übersprungen.
+    var questionId = 0;
+    var advancing = false;
+    var stopClickListener = null;
+    var disposed = false;
+
     var shell = App.study.frame(host, set, {
       actions: [
         el('button', { class: 'iconbtn', type: 'button', title: 'Fortschritt zurücksetzen', 'aria-label': 'Fortschritt zurücksetzen', onclick: function () {
@@ -62,6 +70,9 @@
     }
 
     function question() {
+      questionId++;
+      advancing = false;
+      if (stopClickListener) stopClickListener();
       u.clear(shell.body);
       var totals = overall();
       shell.progress(totals.mastered, totals.total);
@@ -90,11 +101,39 @@
       else buildChoice(card, data, answerArea);
     }
 
+    /** Zur nächsten Frage - höchstens einmal je Frage, egal wie oft es ausgelöst wird. */
     function advance(delay) {
-      setTimeout(function () { position++; question(); }, delay || 0);
+      if (advancing || disposed) return;
+      advancing = true;
+      var mine = questionId;
+      setTimeout(function () {
+        // Inzwischen neu gestartet oder die Seite verlassen: nichts mehr tun
+        if (disposed || mine !== questionId) return;
+        position++;
+        question();
+      }, delay || 0);
     }
 
-    function feedback(area, isCorrect, solution, onNext) {
+    /**
+     * Ein Klick irgendwo bringt die nächste Frage. Erst nach einer kurzen
+     * Schonfrist, damit der Klick, der die Antwort gab, nicht selbst zählt.
+     */
+    function listenForClick() {
+      var mine = questionId;
+      var timer = setTimeout(function () {
+        if (disposed || mine !== questionId) return;
+        document.addEventListener('click', onClick);
+      }, 150);
+      function stop() {
+        clearTimeout(timer);
+        document.removeEventListener('click', onClick);
+        if (stopClickListener === stop) stopClickListener = null;
+      }
+      function onClick() { stop(); advance(0); }
+      stopClickListener = stop;
+    }
+
+    function feedback(area, isCorrect, solution) {
       // Richtig: nur kurz aufblitzen lassen und sofort weiter - das hält
       // das Durchklicken zügig. Falsch: Lösung stehen lassen.
       if (isCorrect) { advance(220); return; }
@@ -112,12 +151,7 @@
         'Enter': { always: true, run: function () { advance(0); } },
         ' ': { always: true, run: function () { advance(0); } }
       });
-      setTimeout(function () {
-        document.addEventListener('click', function once() {
-          document.removeEventListener('click', once);
-          advance(0);
-        });
-      }, 150);
+      listenForClick();
     }
 
     function buildChoice(card, data, area) {
@@ -196,6 +230,7 @@
         feedback(area, verdict.correct, data.answer);
         if (!verdict.correct) {
           var override = el('button', { class: 'chip chip--ghost', type: 'button', onclick: function () {
+            if (advancing) return;
             grade(card, true);
             roundWrong = Math.max(0, roundWrong - 1);
             u.toast('Als richtig gewertet', 'check');
@@ -245,5 +280,10 @@
     }
 
     nextRound();
+
+    return function () {
+      disposed = true;
+      if (stopClickListener) stopClickListener();
+    };
   };
 })(window.App);

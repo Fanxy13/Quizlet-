@@ -48,7 +48,7 @@ window.App = window.App || {};
   function iconButton(name, label, opts) {
     opts = opts || {};
     var btn = el('button', {
-      class: 'btn ' + (opts.variant ? 'btn--' + opts.variant : '') + (opts.class ? ' ' + opts.class : ''),
+      class: 'btn ' + (opts.variant ? 'btn--' + opts.variant : '') + (opts.class ? ' ' + opts.class : '') + (label ? ' btn--compact' : ''),
       type: 'button',
       title: opts.title || label || '',
       'aria-label': opts.title || label || name,

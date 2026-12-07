@@ -18,7 +18,8 @@
 
     function setup() {
       u.clear(shell.body);
-      shell.progress(0, 1);
+      // Vor dem Start gibt es noch keine Fragen - der Zähler bleibt leer statt "0/1"
+      shell.progress(0, 0);
 
       var counts = [5, 10, 20, pool.length].filter(function (value, index, list) {
         return value <= pool.length && list.indexOf(value) === index;

@@ -31,6 +31,9 @@
     var pausedAt = 0;
     var settled = true;
     var current = null;
+    var finished = false;   // Ergebnis wird gezeigt: Pause ergibt keinen Sinn mehr
+    var disposed = false;   // Seite verlassen: späte Timer dürfen nichts mehr tun
+    var pendingNext = false;
 
     var scoreNode = el('span', { class: 'studybar__count studybar__count--score', text: '0' });
     var pauseButton = el('button', {
@@ -62,18 +65,25 @@
     /* ---------- Ablauf ---------- */
 
     function next() {
+      if (disposed) return;
       if (index >= queue.length) { finish(); return; }
       var card = queue[index];
       var data = App.study.ask(card);
       current = { card: card, answer: data.answer };
       settled = false;
 
-      wordNode.className = 'speed__word';
+      // Lange Begriffe bekommen eine kleinere Schrift, damit sie in die Kachel passen
+      var length = data.prompt.length;
+      wordNode.className = 'speed__word' + (length > 70 ? ' speed__word--sm' : length > 28 ? ' speed__word--md' : '');
       wordNode.textContent = data.prompt;
       wordNode.style.transform = 'translate(-50%, 0)';
 
       u.clear(options);
-      choicesFor(card).forEach(function (text, position) {
+      var texts = choicesFor(card);
+      // Feste Spaltenzahl: 2 und 4 Antworten als Zweierraster, sonst drei nebeneinander.
+      // Sonst brach 4 Antworten auf 3 + 1 um.
+      options.style.setProperty('--cols', texts.length <= 1 ? 1 : (texts.length === 2 || texts.length === 4) ? 2 : 3);
+      texts.forEach(function (text, position) {
         var button = el('button', {
           class: 'speed__option', type: 'button',
           onclick: function () { choose(text, button); }
@@ -90,7 +100,7 @@
 
     function tick() {
       frameId = null;
-      if (paused || settled) return;
+      if (disposed || paused || settled) return;
 
       var progress = (Date.now() - startedAt) / duration;
       var travel = Math.max(40, lane.clientHeight - wordNode.offsetHeight - 6);
@@ -147,10 +157,11 @@
     function step(delay) {
       index++;
       shell.progress(index, queue.length);
-      setTimeout(function () { if (!paused) next(); else pendingNext = true; }, delay);
+      setTimeout(function () {
+        if (disposed) return;
+        if (!paused) next(); else pendingNext = true;
+      }, delay);
     }
-
-    var pendingNext = false;
 
     function addScore(value) {
       score += value;
@@ -167,11 +178,19 @@
       App.store.saveProgress(set.id, { box: progress.box });
     }
 
-    function togglePause() {
-      paused = !paused;
+    /** Symbol und Beschriftung des Pause-Knopfs passend zum Zustand. */
+    function showPause() {
       u.clear(pauseButton);
       pauseButton.appendChild(u.icon(paused ? 'play' : 'pause'));
       pauseButton.title = paused ? 'Weiter' : 'Pause';
+      pauseButton.setAttribute('aria-label', pauseButton.title);
+    }
+
+    function togglePause() {
+      // Am Ende gibt es nichts zu pausieren; sonst startete "Nochmal" im Pausenzustand
+      if (finished || disposed) return;
+      paused = !paused;
+      showPause();
       if (paused) {
         pausedAt = Date.now();
         if (frameId) { cancelAnimationFrame(frameId); frameId = null; }
@@ -185,6 +204,8 @@
     }
 
     function finish() {
+      finished = true;
+      pauseButton.disabled = true;
       if (frameId) { cancelAnimationFrame(frameId); frameId = null; }
       u.clear(shell.body);
       var stored = App.store.progressFor(set.id);
@@ -205,9 +226,15 @@
             queue = u.shuffle(cards.slice());
             index = 0; score = 0; right = 0; missed = 0; streak = 0;
             duration = START_MS;
+            // Alles zurück auf Anfang: Pause, Zähler und Fortschrittsbalken
+            finished = false; paused = false; pendingNext = false;
+            lane.classList.remove('is-paused');
+            pauseButton.disabled = false;
+            showPause();
             scoreNode.textContent = '0';
             u.clear(shell.body);
             shell.body.appendChild(el('div', { class: 'speed' }, [lane, options]));
+            shell.progress(0, queue.length);
             next();
           }, 'primary'),
           el('a', { class: 'btn', href: '#/set/' + set.id }, [u.icon('home'), el('span', { class: 'btn__label', text: 'Set' })])
@@ -229,6 +256,9 @@
     shell.progress(0, queue.length);
     next();
 
-    return function () { if (frameId) cancelAnimationFrame(frameId); };
+    return function () {
+      disposed = true;
+      if (frameId) { cancelAnimationFrame(frameId); frameId = null; }
+    };
   };
 })(window.App);

@@ -13,6 +13,7 @@
     var done = {};
     var right = 0;
     var wrong = 0;
+    var disposed = false;
 
     var shell = App.study.frame(host, set, {
       actions: [
@@ -23,6 +24,9 @@
     });
 
     function step() {
+      // Nach dem Verlassen der Seite darf ein späterer Timer nichts mehr zeichnen
+      // und vor allem keine Tastenbelegung mehr auf der neuen Seite anmelden.
+      if (disposed) return;
       u.clear(shell.body);
       shell.progress(Object.keys(done).length, cards.length);
       if (!queue.length) { finish(); return; }
@@ -109,7 +113,14 @@
         if (isCorrect) setTimeout(next, 260);
       }
 
-      function next() { step(); }
+      // Je Karte nur ein Schritt weiter: Enter, "Weiter"-Knopf und der 260-ms-Timer
+      // nach einer richtigen Antwort dürfen zusammen keine Karte überspringen.
+      var moved = false;
+      function next() {
+        if (moved) return;
+        moved = true;
+        step();
+      }
 
       App.ui.keys({ 'Enter': { always: true, run: function () { answered ? next() : check(); } } });
     }
@@ -133,5 +144,6 @@
     }
 
     step();
+    return function () { disposed = true; };
   };
 })(window.App);

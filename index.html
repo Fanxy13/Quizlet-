@@ -10,7 +10,17 @@
 <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="css/style.css?v=2.1">
+<script>
+/* Gespeichertes Design vor dem ersten Zeichnen setzen - sonst blitzt beim hellen Design kurz das dunkle auf. */
+try {
+  var savedTheme = JSON.parse(localStorage.getItem('quizfree.settings.v1') || '{}').theme;
+  if (savedTheme === 'light' || savedTheme === 'dark') {
+    document.documentElement.dataset.theme = savedTheme;
+    if (savedTheme === 'light') document.querySelector('meta[name="theme-color"]').setAttribute('content', '#f6f7fb');
+  }
+} catch (e) { /* ohne Speicher bleibt es beim dunklen Standard */ }
+</script>
+<link rel="stylesheet" href="css/style.css?v=2.4">
 </head>
 <body>
 
@@ -36,7 +46,7 @@
   <symbol id="i-pencil" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4.5L20 8.5a2.5 2.5 0 0 0-3.5-3.5L5 16.5z"/><path d="M14.5 6.5l3.5 3.5"/></g></symbol>
   <symbol id="i-checklist" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 6h10M10 12h10M10 18h10"/><path d="M3 6l1.5 1.5L7 4.5"/><path d="M3 12l1.5 1.5L7 10.5"/><path d="M3.5 17.5h2.5"/></g></symbol>
   <symbol id="i-puzzle" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></g></symbol>
-  <symbol id="i-star" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l2.6 5.5 5.9.8-4.3 4.2 1.1 6-5.3-2.9-5.3 2.9 1.1-6L3.5 9.8l5.9-.8z"/></g></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><g style="fill:var(--icon-fill,none)" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l2.6 5.5 5.9.8-4.3 4.2 1.1 6-5.3-2.9-5.3 2.9 1.1-6L3.5 9.8l5.9-.8z"/></g></symbol>
   <symbol id="i-volume" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9.5h3l4-3.5v12l-4-3.5H5z"/><path d="M16 9.2a4 4 0 0 1 0 5.6"/><path d="M18.5 6.7a7.5 7.5 0 0 1 0 10.6"/></g></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></g></symbol>
   <symbol id="i-paste" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2"/><rect x="9" y="2.5" width="6" height="4" rx="1.5"/><path d="M9 13h6M9 17h4"/></g></symbol>
@@ -85,18 +95,18 @@
 <aside id="rail" class="rail"></aside>
 <main id="view" class="view"></main>
 
-<script src="js/util.js?v=2.1"></script>
-<script src="js/store.js?v=2.1"></script>
-<script src="js/importer.js?v=2.1"></script>
-<script src="js/ui.js?v=2.1"></script>
-<script src="js/pages.js?v=2.3"></script>
-<script src="js/modes/study.js?v=2.1"></script>
-<script src="js/modes/flashcards.js?v=2.1"></script>
-<script src="js/modes/learn.js?v=2.1"></script>
-<script src="js/modes/write.js?v=2.1"></script>
-<script src="js/modes/test.js?v=2.1"></script>
-<script src="js/modes/match.js?v=2.1"></script>
-<script src="js/modes/speed.js?v=2.1"></script>
-<script src="js/app.js?v=2.1"></script>
+<script src="js/util.js?v=2.4"></script>
+<script src="js/store.js?v=2.4"></script>
+<script src="js/importer.js?v=2.4"></script>
+<script src="js/ui.js?v=2.4"></script>
+<script src="js/pages.js?v=2.4"></script>
+<script src="js/modes/study.js?v=2.4"></script>
+<script src="js/modes/flashcards.js?v=2.4"></script>
+<script src="js/modes/learn.js?v=2.4"></script>
+<script src="js/modes/write.js?v=2.4"></script>
+<script src="js/modes/test.js?v=2.4"></script>
+<script src="js/modes/match.js?v=2.4"></script>
+<script src="js/modes/speed.js?v=2.4"></script>
+<script src="js/app.js?v=2.4"></script>
 </body>
 </html>
